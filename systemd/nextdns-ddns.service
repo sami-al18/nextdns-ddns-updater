@@ -1,6 +1,16 @@
 [Unit]
 Description=NextDNS DDNS Updater
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/update-nextdns.sh
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/local/lib/nextdns-ddns/nextdns-ddns.sh --config /etc/nextdns-ddns/config
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/log /run/lock

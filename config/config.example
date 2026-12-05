@@ -1,0 +1,13 @@
+# Copy this file to /etc/nextdns-ddns/config or ./config/config
+# Keep the real file readable only by the service account (chmod 600).
+# Paste the complete, private update URL from NextDNS; never commit the real URL.
+
+NEXTDNS_UPDATE_URL="https://link-ip.nextdns.io/YOUR_TOKEN"
+
+# Empty means log to stderr only (journalctl / docker logs).
+# Set an absolute path to also write a local log file.
+LOG_FILE=""
+CURL_CONNECT_TIMEOUT="10"
+CURL_MAX_TIME="30"
+CURL_RETRIES="2"
+CURL_RETRY_DELAY="2"
