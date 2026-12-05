@@ -14,7 +14,7 @@ command -v bash >/dev/null
 command -v curl >/dev/null
 command -v flock >/dev/null
 
-bash -n bash "$SCRIPT" || fail "updater Bash syntax"
+bash -n "$SCRIPT" || fail "updater Bash syntax"
 bash -n "$0" || fail "test Bash syntax"
 pass "Bash syntax"
 
@@ -22,6 +22,7 @@ mkdir -p "$TMP_DIR/bin"
 cat >"$TMP_DIR/bin/curl" <<'MOCK_CURL'
 #!/usr/bin/env bash
 set -eu
+printf '%s\n' "$*" >"${MOCK_ARGS_FILE:-/dev/null}"
 output_file=""
 while (($#)); do
     case "$1" in
@@ -90,15 +91,15 @@ fi
 pass "unknown option rejected"
 
 if ! PATH="$TMP_DIR/bin:$PATH" LOCK_FILE="$TMP_DIR/success.lock" \
-    MOCK_HTTP_STATUS="200" MOCK_RESPONSE="updated" \
+    MOCK_HTTP_STATUS="200" MOCK_RESPONSE="updated" MOCK_ARGS_FILE="$TMP_DIR/curl.args" \
     bash "$SCRIPT" --config "$TMP_DIR/good.conf" >"$TMP_DIR/success.out" 2>&1; then
     fail "HTTP 200 should succeed"
 fi
 grep -q "SUCCESS.*HTTP 200" "$TMP_DIR/success.out" || fail "success status logged"
-if grep -q "exampleProfile" "$TMP_DIR/success.out"; then
-    fail "private update URL leaked to output"
+if grep -q "exampleProfile" "$TMP_DIR/success.out" || grep -q "exampleProfile" "$TMP_DIR/curl.args"; then
+    fail "private update URL leaked to output or curl arguments"
 fi
-pass "successful HTTP response handled without leaking URL"
+pass "successful HTTP response handled without leaking URL in output or process arguments"
 
 if PATH="$TMP_DIR/bin:$PATH" LOCK_FILE="$TMP_DIR/http-error.lock" \
     MOCK_HTTP_STATUS="503" MOCK_RESPONSE="service unavailable" \
