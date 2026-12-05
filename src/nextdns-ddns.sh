@@ -81,6 +81,7 @@ source "$config_file"
 if [[ ! "$NEXTDNS_UPDATE_URL" =~ ^https://link-ip\.nextdns\.io/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)?$ ]]; then
     die "NEXTDNS_UPDATE_URL must be the complete HTTPS NextDNS link-ip URL"
 fi
+[[ "$NEXTDNS_UPDATE_URL" != *"YOUR_TOKEN"* ]] || die "Replace the example URL with your private NextDNS update URL"
 
 LOG_FILE="${LOG_FILE:-}"
 CURL_CONNECT_TIMEOUT="${CURL_CONNECT_TIMEOUT:-10}"
@@ -118,15 +119,15 @@ response_file="$(mktemp)"
 trap 'rm -f "$response_file"' EXIT
 
 if http_status="$(
-    curl --silent --show-error \
-        --connect-timeout "$CURL_CONNECT_TIMEOUT" \
-        --max-time "$CURL_MAX_TIME" \
-        --retry "$CURL_RETRIES" \
-        --retry-delay "$CURL_RETRY_DELAY" \
-        --retry-connrefused \
-        --output "$response_file" \
-        --write-out '%{http_code}' \
-        "$NEXTDNS_UPDATE_URL"
+    printf 'url = "%s"\n' "$NEXTDNS_UPDATE_URL" | \
+        curl --config - --silent --show-error \
+            --connect-timeout "$CURL_CONNECT_TIMEOUT" \
+            --max-time "$CURL_MAX_TIME" \
+            --retry "$CURL_RETRIES" \
+            --retry-delay "$CURL_RETRY_DELAY" \
+            --retry-connrefused \
+            --output "$response_file" \
+            --write-out '%{http_code}'
 )"; then
     response="$(<"$response_file")"
     case "$http_status" in
