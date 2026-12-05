@@ -146,7 +146,7 @@ The config is a trusted shell-style file. It must be owned by the service admini
 Validate configuration without making a request:
 
 ```bash
-./src/nextdns-ddns.sh --config config/config --check-config
+bash ./src/nextdns-ddns.sh --config config/config --check-config
 ```
 
 Run the local test suite:
