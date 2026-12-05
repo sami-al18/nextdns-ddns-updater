@@ -1,0 +1,27 @@
+services:
+  nextdns-ddns:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: nextdns-ddns-updater:2
+    container_name: nextdns-ddns-updater
+    restart: unless-stopped
+    environment:
+      CONFIG_FILE: /etc/nextdns-ddns/config
+      INTERVAL_SECONDS: "300"
+    volumes:
+      - ../config/config:/etc/nextdns-ddns/config:ro
+    tmpfs:
+      - /run/lock
+      - /tmp
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/nextdns-ddns.sh", "--config", "/etc/nextdns-ddns/config", "--check-config"]
+      interval: 5m
+      timeout: 10s
+      retries: 2
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
