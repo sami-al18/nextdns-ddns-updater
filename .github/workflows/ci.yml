@@ -31,3 +31,11 @@ jobs:
 
       - name: Run ShellCheck
         run: shellcheck -S warning src/nextdns-ddns.sh scripts/install.sh scripts/uninstall.sh tests/test-updater.sh
+
+      - name: Build Docker image
+        run: docker build --file docker/Dockerfile --tag nextdns-ddns-updater:test .
+
+      - name: Validate Docker Compose
+        run: |
+          cp config/config.example config/config
+          docker compose --file docker/compose.yaml config --quiet
