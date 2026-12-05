@@ -14,7 +14,7 @@ command -v bash >/dev/null
 command -v curl >/dev/null
 command -v flock >/dev/null
 
-bash -n "$SCRIPT" || fail "updater Bash syntax"
+bash -n bash "$SCRIPT" || fail "updater Bash syntax"
 bash -n "$0" || fail "test Bash syntax"
 pass "Bash syntax"
 
@@ -46,13 +46,16 @@ CURL_RETRIES="0"
 CURL_RETRY_DELAY="1"
 EOF
 
-"$SCRIPT" --config "$TMP_DIR/good.conf" --check-config >/dev/null 2>&1 || fail "valid two-component URL"
+if ! bash "$SCRIPT" --config "$TMP_DIR/good.conf" --check-config >"$TMP_DIR/config-check.out" 2>&1; then
+    cat "$TMP_DIR/config-check.out" >&2
+    fail "valid two-component URL"
+fi
 pass "valid NextDNS configuration accepted"
 
 cat >"$TMP_DIR/bad.conf" <<EOF
 NEXTDNS_UPDATE_URL="http://link-ip.nextdns.io/not-secure"
 EOF
-if "$SCRIPT" --config "$TMP_DIR/bad.conf" --check-config >/dev/null 2>&1; then
+if bash "$SCRIPT" --config "$TMP_DIR/bad.conf" --check-config >/dev/null 2>&1; then
     fail "insecure URL rejected"
 fi
 pass "non-HTTPS URL rejected"
@@ -60,7 +63,7 @@ pass "non-HTTPS URL rejected"
 cat >"$TMP_DIR/wrong-host.conf" <<EOF
 NEXTDNS_UPDATE_URL="https://example.com/private-token"
 EOF
-if "$SCRIPT" --config "$TMP_DIR/wrong-host.conf" --check-config >/dev/null 2>&1; then
+if bash "$SCRIPT" --config "$TMP_DIR/wrong-host.conf" --check-config >/dev/null 2>&1; then
     fail "wrong host rejected"
 fi
 pass "non-NextDNS host rejected"
@@ -68,7 +71,7 @@ pass "non-NextDNS host rejected"
 cat >"$TMP_DIR/query-string.conf" <<EOF
 NEXTDNS_UPDATE_URL="https://link-ip.nextdns.io/token?debug=true"
 EOF
-if "$SCRIPT" --config "$TMP_DIR/query-string.conf" --check-config >/dev/null 2>&1; then
+if bash "$SCRIPT" --config "$TMP_DIR/query-string.conf" --check-config >/dev/null 2>&1; then
     fail "query string rejected"
 fi
 pass "unexpected URL query string rejected"
@@ -76,19 +79,19 @@ pass "unexpected URL query string rejected"
 cat >"$TMP_DIR/missing.conf" <<EOF
 LOG_FILE="$TMP_DIR/updater.log"
 EOF
-if "$SCRIPT" --config "$TMP_DIR/missing.conf" --check-config >/dev/null 2>&1; then
+if bash "$SCRIPT" --config "$TMP_DIR/missing.conf" --check-config >/dev/null 2>&1; then
     fail "missing URL rejected"
 fi
 pass "missing update URL rejected"
 
-if "$SCRIPT" --unknown >/dev/null 2>&1; then
+if bash "$SCRIPT" --unknown >/dev/null 2>&1; then
     fail "unknown option rejected"
 fi
 pass "unknown option rejected"
 
 if ! PATH="$TMP_DIR/bin:$PATH" LOCK_FILE="$TMP_DIR/success.lock" \
     MOCK_HTTP_STATUS="200" MOCK_RESPONSE="updated" \
-    "$SCRIPT" --config "$TMP_DIR/good.conf" >"$TMP_DIR/success.out" 2>&1; then
+    bash "$SCRIPT" --config "$TMP_DIR/good.conf" >"$TMP_DIR/success.out" 2>&1; then
     fail "HTTP 200 should succeed"
 fi
 grep -q "SUCCESS.*HTTP 200" "$TMP_DIR/success.out" || fail "success status logged"
@@ -99,7 +102,7 @@ pass "successful HTTP response handled without leaking URL"
 
 if PATH="$TMP_DIR/bin:$PATH" LOCK_FILE="$TMP_DIR/http-error.lock" \
     MOCK_HTTP_STATUS="503" MOCK_RESPONSE="service unavailable" \
-    "$SCRIPT" --config "$TMP_DIR/good.conf" >"$TMP_DIR/http-error.out" 2>&1; then
+    bash "$SCRIPT" --config "$TMP_DIR/good.conf" >"$TMP_DIR/http-error.out" 2>&1; then
     fail "HTTP 503 should fail"
 fi
 grep -q "HTTP 503" "$TMP_DIR/http-error.out" || fail "HTTP error status logged"
@@ -107,7 +110,7 @@ pass "HTTP error response returns failure"
 
 if PATH="$TMP_DIR/bin:$PATH" LOCK_FILE="$TMP_DIR/curl-error.lock" \
     MOCK_HTTP_STATUS="000" MOCK_CURL_EXIT="7" MOCK_RESPONSE="connection refused" \
-    "$SCRIPT" --config "$TMP_DIR/good.conf" >"$TMP_DIR/curl-error.out" 2>&1; then
+    bash "$SCRIPT" --config "$TMP_DIR/good.conf" >"$TMP_DIR/curl-error.out" 2>&1; then
     fail "curl transport error should fail"
 else
     curl_status=$?
