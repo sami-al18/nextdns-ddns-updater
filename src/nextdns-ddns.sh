@@ -69,14 +69,16 @@ done
 
 [[ -r "$config_file" ]] || die "Configuration file is not readable: $config_file"
 
-# Configuration is a trusted shell-style file. Protect it with filesystem
-# permissions (normally root:root and mode 0600); never source untrusted files.
+# This is a trusted shell-style config file. Restrict it to the service
+# account (normally root) with mode 0600; never source untrusted files.
 # shellcheck source=/dev/null
 source "$config_file"
 
 : "${NEXTDNS_UPDATE_URL:?NEXTDNS_UPDATE_URL is required in $config_file}"
 
-if [[ ! "$NEXTDNS_UPDATE_URL" =~ ^https://link-ip\.nextdns\.io/[A-Za-z0-9_-]+$ ]]; then
+# NextDNS update links may have one or two opaque path components.
+# Reject alternate hosts, cleartext HTTP, query strings, and fragments.
+if [[ ! "$NEXTDNS_UPDATE_URL" =~ ^https://link-ip\.nextdns\.io/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)?$ ]]; then
     die "NEXTDNS_UPDATE_URL must be the complete HTTPS NextDNS link-ip URL"
 fi
 
@@ -129,7 +131,7 @@ if http_status="$(
     response="$(<"$response_file")"
     case "$http_status" in
         2??)
-            # Do not print the update URL: it contains a private bearer-like token.
+            # The update URL contains a private token and must never be logged.
             log SUCCESS "NextDNS Linked IP update accepted (HTTP $http_status)"
             [[ -z "$response" ]] || log INFO "NextDNS response: $response"
             ;;
