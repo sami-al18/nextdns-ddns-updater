@@ -1,0 +1,12 @@
+# Copy this file to /etc/nextdns-ddns/config or ./config/config
+# Keep the real file readable only by the service account (chmod 600).
+# The token is the complete private URL path supplied by NextDNS.
+
+NEXTDNS_UPDATE_URL="https://link-ip.nextdns.io/YOUR_TOKEN"
+
+# Optional settings
+LOG_FILE="/var/log/nextdns-ddns.log"
+CURL_CONNECT_TIMEOUT="10"
+CURL_MAX_TIME="30"
+CURL_RETRIES="2"
+CURL_RETRY_DELAY="2"
