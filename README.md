@@ -86,8 +86,6 @@ The installer intentionally does not enable the timer. Configure and validate th
 
 ### Optional file logging
 
-### Optional file logging
-
 By default, the updater writes to stderr, which systemd captures in the journal. This is the recommended configuration.
 
 Optional file logging requires additional systemd write permissions and appropriate ownership of the log file. If enabled, configure the service's `ReadWritePaths` and ensure the `nextdns-ddns` account can append to the log file. The repository includes a logrotate example at `logrotate-nextdns-ddns.txt`.
