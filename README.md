@@ -9,8 +9,6 @@
 
 A small, dependency-light updater for the private NextDNS Linked IP URL. Designed for Linux servers, virtual machines, Docker environments, and homelabs.
 
-> **v2.0 is under development.** Use the `develop/v2.0` branch for testing. The `main` branch remains the v1 line until v2 is reviewed and released.
-
 ## Features
 
 - Keeps the NextDNS Linked IP association refreshed through your unique HTTPS update URL.
