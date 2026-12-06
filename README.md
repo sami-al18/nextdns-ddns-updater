@@ -1,3 +1,5 @@
+![NextDNS DDNS Updater Logo](nextdns-ddns-updater-logo.png.png)
+
 # NextDNS DDNS Updater
 
 ![Linux](https://img.shields.io/badge/platform-Linux-blue)
@@ -68,7 +70,7 @@ fi
 Create the protected configuration directory:
 
 ```bash
-sudo install -d -o root -g nextdns-ddns -m 0750 \
+sudo install -d -o root -g nextdns-ddns -m 0750 \\
     /etc/nextdns-ddns
 ```
 
@@ -76,7 +78,7 @@ Install the example configuration only if one does not already exist:
 
 ```bash
 if [ ! -e /etc/nextdns-ddns/config ]; then
-    sudo install -o root -g nextdns-ddns -m 0640 \
+    sudo install -o root -g nextdns-ddns -m 0640 \\
         config/config.example /etc/nextdns-ddns/config
 fi
 ```
@@ -101,7 +103,7 @@ sudo chmod 0640 /etc/nextdns-ddns/config
 Generate a local `.env` file containing the host's configuration group ID:
 
 ```bash
-printf 'NEXTDNS_CONFIG_GID=%s\n' \
+printf 'NEXTDNS_CONFIG_GID=%s\\n' \\
     "$(getent group nextdns-ddns | cut -d: -f3)" > .env
 
 chmod 600 .env
@@ -112,28 +114,28 @@ The `.env` file is excluded from Git through `.gitignore`.
 ### 5. Build and start the container
 
 ```bash
-docker compose --env-file .env \
+docker compose --env-file .env \\
     -f docker/compose.yaml up -d --build
 ```
 
 Check the container:
 
 ```bash
-docker compose --env-file .env \
+docker compose --env-file .env \\
     -f docker/compose.yaml ps
 ```
 
 Inspect logs:
 
 ```bash
-docker compose --env-file .env \
+docker compose --env-file .env \\
     -f docker/compose.yaml logs -f
 ```
 
 Inspect health:
 
 ```bash
-docker inspect --format '{{.State.Health.Status}}' \
+docker inspect --format '{{.State.Health.Status}}' \\
     nextdns-ddns-updater
 ```
 
@@ -179,7 +181,7 @@ An unhealthy container is not automatically restarted by Docker solely because o
 Stop and remove the container:
 
 ```bash
-docker compose --env-file .env \
+docker compose --env-file .env \\
     -f docker/compose.yaml down
 ```
 
@@ -272,7 +274,7 @@ The configuration is a trusted shell-style file. It must be protected from modif
 Validate configuration without making a request:
 
 ```bash
-bash ./src/nextdns-ddns.sh \
+bash ./src/nextdns-ddns.sh \\
     --config /etc/nextdns-ddns/config --check-config
 ```
 
@@ -291,13 +293,13 @@ bash tests/test-healthcheck.sh
 Run ShellCheck:
 
 ```bash
-shellcheck -S warning \
-    src/nextdns-ddns.sh \
-    scripts/install.sh \
-    scripts/uninstall.sh \
-    docker/entrypoint.sh \
-    docker/healthcheck.sh \
-    tests/test-updater.sh \
+shellcheck -S warning \\
+    src/nextdns-ddns.sh \\
+    scripts/install.sh \\
+    scripts/uninstall.sh \\
+    docker/entrypoint.sh \\
+    docker/healthcheck.sh \\
+    tests/test-updater.sh \\
     tests/test-healthcheck.sh
 ```
 
@@ -310,7 +312,7 @@ GitHub Actions automatically validates Bash syntax, runs tests, checks ShellChec
 For Docker:
 
 ```bash
-docker compose --env-file .env \
+docker compose --env-file .env \\
     -f docker/compose.yaml down
 ```
 
