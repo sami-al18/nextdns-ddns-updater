@@ -5,12 +5,16 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-User=root
-Group=root
+User=nextdns-ddns
+Group=nextdns-ddns
 UMask=0077
+Environment=LOCK_FILE=/var/lib/nextdns-ddns/lock/nextdns-ddns.lock
 ExecStart=/usr/local/lib/nextdns-ddns/nextdns-ddns.sh --config /etc/nextdns-ddns/config
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/log /run/lock
+ReadWritePaths=/var/lib/nextdns-ddns
+
+[Install]
+WantedBy=multi-user.target
