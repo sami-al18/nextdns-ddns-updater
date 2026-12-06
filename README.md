@@ -59,8 +59,8 @@ sudoedit /etc/nextdns-ddns/config
 Replace the placeholder with the complete URL copied from NextDNS. Keep the file restricted:
 
 ```bash
-sudo chown root:root /etc/nextdns-ddns/config
-sudo chmod 600 /etc/nextdns-ddns/config
+sudo chown root:nextdns-ddns /etc/nextdns-ddns/config
+sudo chmod 640 /etc/nextdns-ddns/config
 ```
 
 Validate without contacting NextDNS:
@@ -86,7 +86,11 @@ The installer intentionally does not enable the timer. Configure and validate th
 
 ### Optional file logging
 
-By default, the updater writes to stderr, which systemd captures in the journal. To also write a file, set `LOG_FILE="/var/log/nextdns-ddns.log"` in the configuration and ensure the service can write to its parent directory. The repository includes a logrotate example at `logrotate-nextdns-ddns.txt`.
+### Optional file logging
+
+By default, the updater writes to stderr, which systemd captures in the journal. This is the recommended configuration.
+
+Optional file logging requires additional systemd write permissions and appropriate ownership of the log file. If enabled, configure the service's `ReadWritePaths` and ensure the `nextdns-ddns` account can append to the log file. The repository includes a logrotate example at `logrotate-nextdns-ddns.txt`.
 
 ## Docker Compose
 
@@ -170,6 +174,8 @@ sudo bash scripts/uninstall.sh
 ```
 
 The uninstaller removes the installed updater and systemd units but deliberately preserves `/etc/nextdns-ddns/config`. Remove that file manually only when you no longer need the secret URL.
+
+Run `sudo bash scripts/uninstall.sh` to remove the updater and systemd units. The uninstaller preserves the configuration, service account, and state directory. Remove them manually only when you are certain they are no longer needed.
 
 ## Project layout
 

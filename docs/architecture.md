@@ -23,7 +23,8 @@ The updater refreshes the Linked IP association; it does not configure a DNS res
 
 ## Security boundaries
 
-- Store the complete update URL in a local configuration file with mode `0600`.
+- Store the complete update URL in `/etc/nextdns-ddns/config`, owned by `root:nextdns-ddns` with mode `0640`.
+- Run the systemd updater as the dedicated, unprivileged `nextdns-ddns` account.
 - Keep that configuration file out of source control and container image layers.
 - Pass the URL to curl through standard input so it does not appear in curl's command-line arguments.
 - Use HTTPS, bounded timeouts, retries, HTTP response validation, and a process lock.
