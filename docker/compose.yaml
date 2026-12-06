@@ -1,0 +1,42 @@
+services:
+  nextdns-ddns:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: nextdns-ddns-updater:2
+    container_name: nextdns-ddns-updater
+    restart: unless-stopped
+
+    user: "10001:10001"
+    group_add:
+      - "${NEXTDNS_CONFIG_GID:?Set NEXTDNS_CONFIG_GID in .env}"
+
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    environment:
+      CONFIG_FILE: /etc/nextdns-ddns/config
+      INTERVAL_SECONDS: "300"
+
+    volumes:
+      - /etc/nextdns-ddns/config:/etc/nextdns-ddns/config:ro
+
+    tmpfs:
+      - /run/lock:uid=10001,gid=10001,mode=0750
+      - /tmp:uid=10001,gid=10001,mode=0700
+
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
+      interval: 2m
+      timeout: 10s
+      retries: 2
+      start_period: 10m
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"

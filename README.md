@@ -1,250 +1,342 @@
-![NextDNS DDNS Updater Logo](nextdns-ddns-updater-logo.png.png)
-# NextDNS DDNS Updater (Linux)
+# NextDNS DDNS Updater
 
-![Linux](https://img.shields.io/badge/platform-linux-blue)
-![Bash](https://img.shields.io/badge/script-bash-green)
-![Docker](https://img.shields.io/badge/docker-supported-blue)
+![Linux](https://img.shields.io/badge/platform-Linux-blue)
+![Bash](https://img.shields.io/badge/script-Bash-green)
+![Docker](https://img.shields.io/badge/container-Docker-blue)
 ![License](https://img.shields.io/badge/license-MIT-yellow)
-![Status](https://img.shields.io/badge/status-stable-success)
 
-A lightweight Bash-based Dynamic DNS updater for NextDNS that automatically updates your Linked IP when your public IP changes.
+A small, dependency-light updater for the private NextDNS Linked IP URL. Designed for Linux servers, virtual machines, Docker environments, and homelabs.
 
-Designed for Linux servers, VPS environments, and homelabs.
+> **v2.0 is under development.** Use the `develop/v2.0` branch for testing. The `main` branch remains the v1 line until v2 is reviewed and released.
 
----
+## Features
 
-# Features
+- Keeps the NextDNS Linked IP association refreshed through your unique HTTPS update URL.
+- Docker Compose deployment with a dedicated non-root user.
+- Read-only container filesystem and dropped Linux capabilities.
+- External configuration; no private update URL stored in the script or image.
+- Successful-update health monitoring with a configurable freshness threshold.
+- HTTP status validation, bounded timeouts, retries, and useful error codes.
+- Advisory locking to prevent overlapping updater runs.
+- Automatic restart when the container process exits.
+- systemd timer deployment available as an alternative.
+- Output to Docker logs or systemd journal, with optional file logging.
+- Configuration validation mode that does not contact NextDNS.
+- Automated Bash tests, ShellCheck, and GitHub Actions CI.
 
-* Automatic NextDNS IP updates
-* Works on most Linux distributions
-* Cron automation support
-* systemd timer support
-* Docker container support
-* Timestamped logging
-* Log rotation support
-* Lightweight (bash + curl)
+## Important: What this updater updates
 
----
+This project updates the **NextDNS Linked IP association**. It does not configure DNS on your router or clients, manage profile-specific DoH/DoT endpoints, assign IPv6 addresses, or update a separate IPv6 record.
 
-# Requirements
+NextDNS uses different identification mechanisms depending on the DNS protocol. Linked IP is principally needed for legacy unencrypted DNS over IPv4; IPv6 and encrypted DNS use protocol-specific configuration identifiers.
 
-* Linux server (Ubuntu / Debian recommended)
-* `curl`
-* `cron` or `systemd`
-* NextDNS account
+See the [NextDNS explanation of Linked IP](https://help.nextdns.io/t/g9hmvan/what-is-linked-ip).
 
-Compatible with:
+## Requirements
 
-* Ubuntu Server
-* Debian
-* VPS environments
-* Homelab servers
-* Proxmox hosts LXC/VMs
+- Linux host (Debian / Ubuntu recommended).
+- Docker Engine and Docker Compose plugin.
+- Git.
+- The private update URL generated in your NextDNS Setup page.
 
-Hardware:
-> Recommended hardware requirements:
-* Ram 1GB
-* CPU: 1 Core
-* Disk Size: 8GB
+Treat the update URL as a secret. Anyone who obtains it may be able to refresh the Linked IP association for that URL. Do not commit it, paste it into public issues, or include it in screenshots.
 
----
+## Docker Compose (recommended)
 
-# Architecture
+### 1. Clone the repository
 
-This project keeps the **NextDNS Linked IP updated automatically**.
-
-Flow of operation:
-
-![Flow of operation](Flowofoperation.png)
-
-```
-https://link-ip.nextdns.io/YOUR_TOKEN
-```
-
-▼
-NextDNS Linked IP Updated
-
-This ensures your NextDNS configuration always sees the correct public IP.
-
----
-
-# Installation
-
-## 1 Clone the Repository
-
-```
-git clone https://github.com/sami-alrustom/nextdns-ddns-updater.git
+```bash
+git clone https://github.com/sami-al18/nextdns-ddns-updater.git
 cd nextdns-ddns-updater
+git switch develop/v2.0
 ```
+
+### 2. Create the configuration group
+
+The container runs as UID `10001` and receives the host configuration group's GID as a supplementary group.
+
+Create the group if it does not already exist:
+
+```bash
+if ! getent group nextdns-ddns >/dev/null; then
+    sudo groupadd --system nextdns-ddns
+fi
+```
+
+### 3. Create the configuration
+
+Create the protected configuration directory:
+
+```bash
+sudo install -d -o root -g nextdns-ddns -m 0750 \
+    /etc/nextdns-ddns
+```
+
+Install the example configuration only if one does not already exist:
+
+```bash
+if [ ! -e /etc/nextdns-ddns/config ]; then
+    sudo install -o root -g nextdns-ddns -m 0640 \
+        config/config.example /etc/nextdns-ddns/config
+fi
+```
+
+Edit the configuration:
+
+```bash
+sudoedit /etc/nextdns-ddns/config
+```
+
+Replace the placeholder with your complete private NextDNS update URL.
+
+Ensure the configuration has the correct permissions:
+
+```bash
+sudo chown root:nextdns-ddns /etc/nextdns-ddns/config
+sudo chmod 0640 /etc/nextdns-ddns/config
+```
+
+### 4. Configure the host group ID
+
+Generate a local `.env` file containing the host's configuration group ID:
+
+```bash
+printf 'NEXTDNS_CONFIG_GID=%s\n' \
+    "$(getent group nextdns-ddns | cut -d: -f3)" > .env
+
+chmod 600 .env
+```
+
+The `.env` file is excluded from Git through `.gitignore`.
+
+### 5. Build and start the container
+
+```bash
+docker compose --env-file .env \
+    -f docker/compose.yaml up -d --build
+```
+
+Check the container:
+
+```bash
+docker compose --env-file .env \
+    -f docker/compose.yaml ps
+```
+
+Inspect logs:
+
+```bash
+docker compose --env-file .env \
+    -f docker/compose.yaml logs -f
+```
+
+Inspect health:
+
+```bash
+docker inspect --format '{{.State.Health.Status}}' \
+    nextdns-ddns-updater
+```
+
+### 6. Docker security
+
+The container uses the following security settings:
+
+| Setting | Configuration |
+|---|---|
+| Container user | UID 10001 |
+| Primary group | GID 10001 |
+| Configuration access | Supplementary host group GID |
+| Configuration mount | Read-only |
+| Root filesystem | Read-only |
+| Linux capabilities | All dropped |
+| Privilege escalation | Disabled |
+| Temporary storage | `/tmp` and `/run/lock` tmpfs |
+| Restart policy | `unless-stopped` |
+
+The private configuration is mounted from `/etc/nextdns-ddns/config` and is never copied into the image.
+
+### 7. Health monitoring
+
+The container records a timestamp whenever a NextDNS update succeeds.
+
+The health-check script verifies that the most recent successful update occurred within the configured freshness threshold.
+
+Default values:
+
+| Setting | Default |
+|---|---:|
+| Update interval | 300 seconds |
+| Maximum success age | 900 seconds |
+| Health-check interval | 2 minutes |
+| Health-check retries | 2 |
+
+If no successful update occurs within the 15-minute threshold, Docker marks the container unhealthy.
+
+An unhealthy container is not automatically restarted by Docker solely because of its health status. The restart policy handles container process exits.
+
+### 8. Stop or remove the container
+
+Stop and remove the container:
+
+```bash
+docker compose --env-file .env \
+    -f docker/compose.yaml down
+```
+
+Your configuration remains preserved at `/etc/nextdns-ddns/config`.
 
 ---
 
-## 2 Configure Your NextDNS Link
+## Linux installation (systemd alternative)
 
-Edit the script and replace the token with your NextDNS update link.
+Docker is the recommended deployment for v2.0. A systemd service and timer are also available.
 
-```
-nano update-nextdns.sh
-```
+Clone the repository and switch to the v2 branch as described above.
 
-Update this line:
+Install:
 
-```
-URL="https://link-ip.nextdns.io/YOUR_TOKEN"
+```bash
+sudo bash scripts/install.sh
 ```
 
----
+Edit the private configuration:
 
-# Cron Setup (Simple Method)
-
-Install the script:
-
-```
-sudo cp update-nextdns.sh /usr/local/bin/
-sudo chmod +x /usr/local/bin/update-nextdns.sh
+```bash
+sudoedit /etc/nextdns-ddns/config
 ```
 
-Create log file:
+Validate without contacting NextDNS:
 
-```
-sudo touch /var/log/nextdns-ddns.log
-sudo chmod 600 /var/log/nextdns-ddns.log
-```
-
-Edit cron:
-
-```
-sudo crontab -e
+```bash
+sudo /usr/local/lib/nextdns-ddns/nextdns-ddns.sh --check-config
 ```
 
-Add:
+Enable the five-minute timer:
 
-```
-*/5 * * * * /usr/local/bin/update-nextdns.sh
-```
-
-This will update your NextDNS IP every **5 minutes**.
-
----
-
-# systemd Timer (Recommended Modern Method)
-
-Copy the service files:
-
-```
-sudo cp systemd/nextdns-ddns.service /etc/systemd/system/
-sudo cp systemd/nextdns-ddns.timer /etc/systemd/system/
-```
-
-Reload systemd:
-
-```
-sudo systemctl daemon-reload
-```
-
-Enable timer:
-
-```
+```bash
 sudo systemctl enable --now nextdns-ddns.timer
+systemctl list-timers nextdns-ddns.timer
 ```
 
-Check timers:
+Inspect service logs:
 
-```
-systemctl list-timers
-```
-
----
-
-# Docker Version
-
-You can also run the updater in Docker.
-
-## Build container
-
-```
-docker build -t nextdns-ddns ./docker
+```bash
+sudo journalctl -u nextdns-ddns.service -f
 ```
 
-## Run container
+The installer intentionally does not enable the timer automatically.
 
-```
-docker run -d \
---name nextdns-ddns \
-nextdns-ddns
-```
+**Do not run the systemd timer and Docker deployment simultaneously.** They use separate lock files and can therefore perform duplicate scheduled updates.
 
-The container will run the updater every **5 minutes**.
+### Optional file logging
 
----
+By default, the updater writes to stderr, which systemd captures in the journal.
 
-# Logging
+Optional file logging requires additional systemd write permissions and appropriate ownership of the log file. The repository includes a logrotate example at `logrotate-nextdns-ddns.txt`.
 
-Every update attempt is logged.
+## Manual / cron use
 
-Log file location:
+The updater can also be run manually:
 
-```
-/var/log/nextdns-ddns.log
+```bash
+sudo /usr/local/lib/nextdns-ddns/nextdns-ddns.sh
 ```
 
-Example output:
+Example five-minute root cron entry:
 
-```
-root@nextDNS-DDNS:~# tail -n 5 /var/log/nextdns-ddns.log
-2026-03-12 18:25:01 [SUCCESS] IP Updated: 65.254.64.177
-2026-03-12 18:30:02 [SUCCESS] IP Updated: 65.254.64.177
-2026-03-12 18:35:01 [SUCCESS] IP Updated: 65.254.64.177
-2026-03-12 18:40:01 [SUCCESS] IP Updated: 65.254.64.177
-2026-03-12 18:45:01 [SUCCESS] IP Updated: 65.254.64.177
-
+```cron
+*/5 * * * * /usr/local/lib/nextdns-ddns/nextdns-ddns.sh --config /etc/nextdns-ddns/config
 ```
 
----
+Do not run cron alongside Docker or the systemd timer unless you have a specific reason.
 
-# Log Rotation
+## Configuration reference
 
-To prevent the log file from growing indefinitely, install logrotate configuration:
+| Setting | Default | Description |
+|---|---:|---|
+| `NEXTDNS_UPDATE_URL` | Required | Complete private HTTPS update URL |
+| `LOG_FILE` | Empty | Optional additional log file |
+| `CURL_CONNECT_TIMEOUT` | `10` | Maximum connection time in seconds |
+| `CURL_MAX_TIME` | `30` | Maximum total request time in seconds |
+| `CURL_RETRIES` | `2` | Number of curl retries |
+| `CURL_RETRY_DELAY` | `2` | Delay between retries in seconds |
+| `CONFIG_FILE` | `/etc/nextdns-ddns/config` | Docker configuration path |
+| `INTERVAL_SECONDS` | `300` | Docker update interval |
+| `MAX_AGE_SECONDS` | `900` | Maximum age of the last successful update |
+| `LAST_SUCCESS_FILE` | `/tmp/nextdns-ddns-last-success` | Docker success timestamp path |
 
-```
-sudo cp logrotate-nextdns-ddns /etc/logrotate.d/nextdns-ddns
-```
+The configuration is a trusted shell-style file. It must be protected from modification by untrusted users.
 
-Log rotation settings:
+## Validation and tests
 
-* Weekly rotation
-* Keep last 4 logs
-* Compress old logs
+Validate configuration without making a request:
 
----
-
-# Testing
-
-Run the script manually:
-
-```
-sudo /usr/local/bin/update-nextdns.sh
-```
-
-Check logs:
-
-```
-tail -f /var/log/nextdns-ddns.log
+```bash
+bash ./src/nextdns-ddns.sh \
+    --config /etc/nextdns-ddns/config --check-config
 ```
 
-Verify in your NextDNS dashboard that your **Linked IP** has updated.
+Run updater tests:
 
----
+```bash
+bash tests/test-updater.sh
+```
 
-# Author
+Run health-check tests:
 
-**Sami Alrustom**
+```bash
+bash tests/test-healthcheck.sh
+```
 
-Network Technician Student
-Homelab & Networking Enthusiast
+Run ShellCheck:
 
----
+```bash
+shellcheck -S warning \
+    src/nextdns-ddns.sh \
+    scripts/install.sh \
+    scripts/uninstall.sh \
+    docker/entrypoint.sh \
+    docker/healthcheck.sh \
+    tests/test-updater.sh \
+    tests/test-healthcheck.sh
+```
 
-# License
+Tests mock curl; they do not call your real NextDNS update URL.
 
-This project is licensed under the **MIT License**.
+GitHub Actions automatically validates Bash syntax, runs tests, checks ShellCheck, builds the Docker image, and validates Compose configuration.
+
+## Uninstallation
+
+For Docker:
+
+```bash
+docker compose --env-file .env \
+    -f docker/compose.yaml down
+```
+
+For systemd:
+
+```bash
+sudo bash scripts/uninstall.sh
+```
+
+The systemd uninstaller removes the updater and systemd units but preserves `/etc/nextdns-ddns/config`, the `nextdns-ddns` service account, and `/var/lib/nextdns-ddns`.
+
+Remove the preserved configuration manually only when you no longer need the private URL.
+
+## Project layout
+
+```text
+config/       Example configuration
+src/          Updater implementation
+scripts/      Linux install and uninstall helpers
+systemd/      systemd service and timer
+docker/       Docker image, entrypoint, health check and Compose deployment
+tests/        Updater and health-check tests
+docs/         Architecture notes
+.github/      GitHub Actions CI
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

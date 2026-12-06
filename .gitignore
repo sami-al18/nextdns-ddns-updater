@@ -1,0 +1,6 @@
+# Local secrets and runtime state
+.env
+config/config
+*.log
+*.lock
+.DS_Store

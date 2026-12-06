@@ -1,0 +1,58 @@
+name: Shell CI
+
+on:
+  push:
+    branches: ["main", "develop/**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+
+      - name: Validate Bash syntax
+        run: |
+          bash -n src/nextdns-ddns.sh
+          bash -n scripts/install.sh
+          bash -n scripts/uninstall.sh
+          bash -n docker/entrypoint.sh
+          bash -n docker/healthcheck.sh
+          bash -n tests/test-updater.sh
+          bash -n tests/test-healthcheck.sh
+
+      - name: Run updater tests
+        run: bash tests/test-updater.sh
+
+      - name: Run health-check tests
+        run: bash tests/test-healthcheck.sh
+
+      - name: Run ShellCheck
+        run: |
+          shellcheck -S warning \
+            src/nextdns-ddns.sh \
+            scripts/install.sh \
+            scripts/uninstall.sh \
+            docker/entrypoint.sh \
+            docker/healthcheck.sh \
+            tests/test-updater.sh \
+            tests/test-healthcheck.sh
+
+      - name: Build Docker image
+        run: docker build --file docker/Dockerfile --tag nextdns-ddns-updater:test .
+
+      - name: Validate Docker Compose
+        env:
+          NEXTDNS_CONFIG_GID: "1000"
+        run: docker compose --file docker/compose.yaml config --quiet

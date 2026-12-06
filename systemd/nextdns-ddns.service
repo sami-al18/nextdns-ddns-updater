@@ -1,6 +1,20 @@
 [Unit]
 Description=NextDNS DDNS Updater
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/update-nextdns.sh
+User=nextdns-ddns
+Group=nextdns-ddns
+UMask=0077
+Environment=LOCK_FILE=/var/lib/nextdns-ddns/lock/nextdns-ddns.lock
+ExecStart=/usr/local/lib/nextdns-ddns/nextdns-ddns.sh --config /etc/nextdns-ddns/config
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/nextdns-ddns
+
+[Install]
+WantedBy=multi-user.target
