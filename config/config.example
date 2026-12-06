@@ -1,5 +1,6 @@
 # Copy this file to /etc/nextdns-ddns/config or ./config/config
-# Keep the real file readable only by the service account (chmod 600).
+# systemd installation uses root:nextdns-ddns with mode 0640.
+# For Docker, keep the local config file restricted (chmod 600).
 # Paste the complete, private update URL from NextDNS; never commit the real URL.
 
 NEXTDNS_UPDATE_URL="https://link-ip.nextdns.io/YOUR_TOKEN"

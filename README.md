@@ -171,9 +171,7 @@ Tests mock curl; they do not call your real NextDNS update URL.
 sudo bash scripts/uninstall.sh
 ```
 
-The uninstaller removes the installed updater and systemd units but deliberately preserves `/etc/nextdns-ddns/config`. Remove that file manually only when you no longer need the secret URL.
-
-Run `sudo bash scripts/uninstall.sh` to remove the updater and systemd units. The uninstaller preserves the configuration, service account, and state directory. Remove them manually only when you are certain they are no longer needed.
+The uninstaller removes the updater and systemd units but preserves `/etc/nextdns-ddns/config`, the `nextdns-ddns` service account, and `/var/lib/nextdns-ddns`. Remove these manually only when you no longer need the private URL or state.
 
 ## Project layout
 
