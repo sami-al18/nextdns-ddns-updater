@@ -24,18 +24,35 @@ jobs:
 
       - name: Validate Bash syntax
         run: |
-          bash -n src/nextdns-ddns.sh scripts/install.sh scripts/uninstall.sh tests/test-updater.sh
+          bash -n src/nextdns-ddns.sh
+          bash -n scripts/install.sh
+          bash -n scripts/uninstall.sh
+          bash -n docker/entrypoint.sh
+          bash -n docker/healthcheck.sh
+          bash -n tests/test-updater.sh
+          bash -n tests/test-healthcheck.sh
 
-      - name: Run tests
+      - name: Run updater tests
         run: bash tests/test-updater.sh
 
+      - name: Run health-check tests
+        run: bash tests/test-healthcheck.sh
+
       - name: Run ShellCheck
-        run: shellcheck -S warning src/nextdns-ddns.sh scripts/install.sh scripts/uninstall.sh tests/test-updater.sh
+        run: |
+          shellcheck -S warning \
+            src/nextdns-ddns.sh \
+            scripts/install.sh \
+            scripts/uninstall.sh \
+            docker/entrypoint.sh \
+            docker/healthcheck.sh \
+            tests/test-updater.sh \
+            tests/test-healthcheck.sh
 
       - name: Build Docker image
         run: docker build --file docker/Dockerfile --tag nextdns-ddns-updater:test .
 
       - name: Validate Docker Compose
-        run: |
-          cp config/config.example config/config
-          docker compose --file docker/compose.yaml config --quiet
+        env:
+          NEXTDNS_CONFIG_GID: "1000"
+        run: docker compose --file docker/compose.yaml config --quiet
